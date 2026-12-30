@@ -18,9 +18,10 @@
   </template>
   <audio id="music" preload="auto" loop src="assets/june.mp3"></audio>
   <div class="controls" hidden>
-    <button id="music-toggle" type="button" aria-label="Музыка" title="Включить музыку" aria-pressed="false">
+    <button id="music-toggle" type="button" aria-label="Музыка" title="Отключить музыку" aria-pressed="true">
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <path d="M9 17V6l11-3v11M9 9l11-3"/>
+        <path d="M3 3l18 18" stroke-width="2"/>
         <ellipse cx="6" cy="18" rx="3" ry="2.4" transform="rotate(-20 6 18)"/>
         <ellipse cx="17" cy="15" rx="3" ry="2.4" transform="rotate(-20 17 15)"/>
       </svg>
@@ -89,7 +90,6 @@
         <a class="route-link" href="#route">Как добраться
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg>
         </a>
-        <p class="note" id="schedule-note">Время сбора сообщим ближе к свадьбе.</p>
       </div>
       <div class="leaf day" id="date" hidden>
         <span class="label" id="day-label">День свадьбы</span>
@@ -121,9 +121,8 @@
           <path d="M52 10c-9-5-3-10 0-6 3-4 9 1 0 6Z"/>
         </svg>
         <h2 id="route-title">Как добраться</h2>
-        <!-- Пока указана карточка площадки. После выбора дома уточните адрес, въезд и ссылку. -->
-        <p class="waypoint">Сургут, СНТ «Газовик»<br>улица Ягодная</p>
-        <p class="note">Ориентир — дом отдыха «Лес». Точный адрес и&nbsp;схему въезда пришлём ближе к&nbsp;свадьбе.</p>
+        <p class="waypoint">Дом отдыха «Лес»</p>
+        <p class="note">Сургут, СНТ «Газовик»<br>улица Ягодная</p>
         <a class="map-link" href="https://yandex.ru/maps/org/dom_otdykha_les/21000205163/" target="_blank" rel="noopener noreferrer">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/>

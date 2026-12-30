@@ -37,7 +37,6 @@ function showProgram() {
     list.append(item);
   }
   program.hidden = false;
-  document.querySelector("#schedule-note").hidden = true;
 }
 
 function showCalendar() {
@@ -122,40 +121,52 @@ function setupMusic() {
   audio.volume = 0.7;
   document.querySelector(".controls").hidden = false;
 
+  // Запрет автозапуска не меняет выбор гостя. До первого жеста индикатор
+  // остаётся включённым, но его полоски не движутся.
+  let waiting = true;
   function update() {
-    button.setAttribute("aria-pressed", String(!audio.paused));
-    button.title = audio.paused ? "Включить музыку" : "Приостановить музыку";
+    button.setAttribute("aria-pressed", String(waiting || !audio.paused));
+    button.classList.toggle("waiting", waiting);
+    button.title = waiting ? "Музыка начнётся при нажатии на страницу. Отключить музыку"
+      : audio.paused ? "Включить музыку" : "Приостановить музыку";
   }
 
-  async function play(automatic) {
+  async function play() {
     status.textContent = "";
     try {
       await audio.play();
     } catch (error) {
-      if (error.name === "AbortError" || (automatic && error.name === "NotAllowedError")) return;
+      if (error.name === "AbortError" || (waiting && error.name === "NotAllowedError")) return;
+      waiting = false;
+      update();
       status.textContent = "Не удалось включить музыку";
       setTimeout(() => { status.textContent = ""; }, 3500);
     }
   }
 
-  // Если браузер ждёт действия гостя, повторяем запуск только при первом
-  // открытии книги. После ручной паузы листание не включает звук снова.
-  let startWithBook = true;
-  function openBook() {
-    if (!startWithBook) return;
-    startWithBook = false;
-    if (audio.paused) play(false);
+  function startOnGesture(event) {
+    if (!waiting || !audio.paused || button.contains(event.target)) return;
+    if (event.type === "keydown" && !["ArrowLeft", "ArrowRight", "Enter", " "].includes(event.key)) return;
+    play();
   }
-  audio.addEventListener("play", update);
+  document.addEventListener("pointerup", startOnGesture);
+  document.addEventListener("click", startOnGesture);
+  document.addEventListener("keydown", startOnGesture);
+  audio.addEventListener("play", () => {
+    waiting = false;
+    update();
+  });
   audio.addEventListener("error", () => audio.pause());
   audio.addEventListener("pause", update);
   button.addEventListener("click", () => {
-    startWithBook = false;
-    if (audio.paused) play(false);
-    else audio.pause();
+    const turnOff = waiting || !audio.paused;
+    waiting = false;
+    if (turnOff) audio.pause();
+    else play();
+    update();
   });
-  play(true);
-  return openBook;
+  update();
+  play();
 }
 
 function setupMotion() {
@@ -283,7 +294,7 @@ function makeTwilight(entering) {
   };
 }
 
-function setupBook(openBook) {
+function setupBook() {
   const options = document.querySelector("#calendar-options");
   const petals = document.querySelector("#petals");
   document.querySelector(".cover").append(petals.content.cloneNode(true));
@@ -382,7 +393,6 @@ function setupBook(openBook) {
       transition?.draw(progress);
     }
     function finish(commit = true) {
-      if (commit && next !== "cover") openBook();
       const first = progress;
       const last = commit ? 1 : 0;
       const turnTime = twilight ? (next === "final" ? 2100 : 1400) : 980;
@@ -465,5 +475,5 @@ function setupBook(openBook) {
 showProgram();
 showCalendar();
 setupMotion();
-const startMusicOnOpen = setupMusic();
-setupBook(startMusicOnOpen);
+setupMusic();
+setupBook();
