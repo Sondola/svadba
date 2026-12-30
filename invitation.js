@@ -1,8 +1,3 @@
-// После согласования даты и программы замените значения на true независимо друг от друга.
-// Дата свадьбы задана в index.html в теге time с id="wedding-date".
-const dateConfirmed = false;
-const programConfirmed = false;
-
 // Первые кавычки — время. Пустое время не показывается.
 // Чтобы убрать весь разворот, оставьте список пустым.
 const schedule = [
@@ -41,7 +36,6 @@ function showProgram() {
     const list = first.children.length < middle ? first : second;
     list.append(item);
   }
-  document.querySelector("#program-note").hidden = programConfirmed;
   program.hidden = false;
   document.querySelector("#schedule-note").hidden = true;
 }
@@ -51,12 +45,10 @@ function showCalendar() {
   const day = new Date(document.querySelector("#wedding-date").dateTime);
   if (!Number.isFinite(day.getTime())) return;
 
-  document.querySelector(".date-state").hidden = dateConfirmed;
   const month = day.toLocaleDateString("ru-RU", {month: "long", timeZone: "UTC"});
   const year = day.getUTCFullYear();
-  document.querySelector("#day-label").textContent = dateConfirmed
-    ? day.toLocaleDateString("ru-RU", {weekday: "long", day: "numeric", month: "long", timeZone: "UTC"})
-    : "Предварительная дата";
+  const weekday = day.toLocaleDateString("ru-RU", {weekday: "long", day: "numeric", month: "long", timeZone: "UTC"});
+  document.querySelector("#day-label").textContent = weekday.charAt(0).toUpperCase() + weekday.slice(1);
   document.querySelector("#month").textContent =
     month.charAt(0).toUpperCase() + month.slice(1) + " " + year;
 
@@ -81,15 +73,14 @@ function showCalendar() {
   next.setUTCDate(day.getUTCDate() + 1);
   const dateOnly = value => value.toISOString().slice(0, 10).replaceAll("-", "");
   const title = "Свадьба Виктории и Никиты";
-  const place = document.querySelector("#venue-name").textContent;
-  const details = dateConfirmed ? "Ждём вас на нашей свадьбе!" : "Дата предварительная";
+  const place = document.querySelector("#venue-name").textContent + ", " + document.querySelector("#venue-city").textContent;
   const dialog = document.querySelector("#calendar-options");
   document.querySelector("#calendar-title").textContent = document.querySelector("#wedding-date").textContent;
-  document.querySelector("#date-note").textContent = details;
+  document.querySelector("#date-note").textContent = place;
   const google = new URL("https://calendar.google.com/calendar/render");
   google.search = new URLSearchParams({
     action: "TEMPLATE", text: title, dates: dateOnly(day) + "/" + dateOnly(next),
-    location: place, details,
+    location: place,
   });
   document.querySelector("#google-event").href = google.href;
   const calendar = [
@@ -100,8 +91,6 @@ function showCalendar() {
     "DTEND;VALUE=DATE:" + dateOnly(next),
     "SUMMARY:" + title,
     "LOCATION:" + place.replaceAll(",", "\\,"),
-    "DESCRIPTION:" + details,
-    "STATUS:" + (dateConfirmed ? "CONFIRMED" : "TENTATIVE"),
     "END:VEVENT", "END:VCALENDAR", "",
   ].join("\r\n");
   const file = document.querySelector("#calendar-file");
@@ -138,34 +127,45 @@ function setupMusic() {
     button.title = audio.paused ? "Включить музыку" : "Приостановить музыку";
   }
 
-  audio.addEventListener("playing", update);
-  audio.addEventListener("pause", update);
-  button.addEventListener("click", async () => {
+  async function play(automatic) {
     status.textContent = "";
-    if (!audio.paused) {
-      audio.pause();
-      return;
-    }
     try {
       await audio.play();
     } catch (error) {
-      if (error.name === "AbortError") return;
+      if (error.name === "AbortError" || (automatic && error.name === "NotAllowedError")) return;
       status.textContent = "Не удалось включить музыку";
       setTimeout(() => { status.textContent = ""; }, 3500);
     }
+  }
+
+  // Если браузер ждёт действия гостя, повторяем запуск только при первом
+  // открытии книги. После ручной паузы листание не включает звук снова.
+  let startWithBook = true;
+  function openBook() {
+    if (!startWithBook) return;
+    startWithBook = false;
+    if (audio.paused) play(false);
+  }
+  audio.addEventListener("play", update);
+  audio.addEventListener("error", () => audio.pause());
+  audio.addEventListener("pause", update);
+  button.addEventListener("click", () => {
+    startWithBook = false;
+    if (audio.paused) play(false);
+    else audio.pause();
   });
+  play(true);
+  return openBook;
 }
 
 function setupMotion() {
   const button = document.querySelector("#motion-toggle");
-  const preference = matchMedia("(prefers-reduced-motion: reduce)");
   const setMotion = enabled => {
     document.documentElement.classList.toggle("no-motion", !enabled);
     button.setAttribute("aria-pressed", String(enabled));
     button.title = (enabled ? "Отключить" : "Включить") + " анимацию и лепестки";
   };
-  setMotion(!preference.matches);
-  preference.addEventListener("change", () => setMotion(!preference.matches));
+  setMotion(true);
   button.addEventListener("click", () => setMotion(button.getAttribute("aria-pressed") !== "true"));
 }
 
@@ -176,9 +176,8 @@ const clamp = x => Math.max(0, Math.min(1, x));
 // На узком экране и у обложки оборот — чистая бумага с золотым кантом.
 function makeFold(from, to, forward, compact) {
   const spread = !compact && from.matches(".spread") && to.matches(".spread");
-  const closing = from.id === "final" || to.id === "final";
-  const unwind = !spread && (closing ? to.id === "final" : !forward);
-  const right = spread ? forward : !closing;
+  const unwind = !spread && !forward;
+  const right = !spread || forward;
   const dir = right ? 1 : -1;
   const face = spread ? from.children[forward ? 1 : 0] : (unwind ? to : from);
   const back = spread ? to.children[forward ? 0 : 1] : document.createElement("div");
@@ -199,7 +198,6 @@ function makeFold(from, to, forward, compact) {
   document.body.append(shade);
   back.append(sheen);
   document.body.classList.add("turning");
-  if (closing) document.body.classList.add("dusk");
   face.style.zIndex = spread ? 2 : 4;
   back.style.zIndex = spread ? 3 : 5;
   back.classList.add("folding");
@@ -218,7 +216,6 @@ function makeFold(from, to, forward, compact) {
   function draw(progress) {
     const p = unwind ? 1 - progress : progress;
     const lift = Math.sin(Math.PI * p);
-    if (closing) document.body.style.setProperty("--night", 1 - p);
     const edge = w * (1 - p);
     const slope = Math.min(.54, .38 * w / h) * lift * (1.45 - p);
     const top = edge + slope * h;
@@ -252,18 +249,44 @@ function makeFold(from, to, forward, compact) {
     for (const node of [face, back]) {
       for (const key of ["z-index", "clip-path", "transform", "transform-origin", "--lift"]) node.style.removeProperty(key);
     }
-    document.body.classList.remove("turning", "dusk");
-    if (closing) document.body.style.removeProperty("--night");
+    document.body.classList.remove("turning");
   }
   return {draw, remove};
 }
 
-function setupBook() {
+// Сначала гаснет свет на бумаге, затем появляются озеро и подпись.
+// Все слои следуют за одним жестом, в том числе при отмене перелистывания.
+function makeTwilight(entering) {
+  const body = document.body;
+  body.classList.add("turning", "dusk");
+  function draw(progress) {
+    const p = entering ? progress : 1 - progress;
+    const fade = (start, end) => {
+      const t = clamp((p - start) / (end - start));
+      return t * t * (3 - 2 * t);
+    };
+    body.style.setProperty("--evening", fade(0, .54));
+    body.style.setProperty("--sunset", fade(0, .37) * (1 - fade(.37, .82)));
+    body.style.setProperty("--letter", fade(.38, .68));
+    body.style.setProperty("--reply", fade(.47, .81));
+    body.style.setProperty("--names", fade(.61, .97));
+  }
+  draw(0);
+  return {
+    draw,
+    remove() {
+      body.classList.remove("turning", "dusk");
+      for (const key of ["--evening", "--sunset", "--letter", "--reply", "--names"]) {
+        body.style.removeProperty(key);
+      }
+    },
+  };
+}
+
+function setupBook(openBook) {
   const options = document.querySelector("#calendar-options");
   const petals = document.querySelector("#petals");
-  for (const scene of document.querySelectorAll(".cover, .illustration")) {
-    scene.append(petals.content.cloneNode(true));
-  }
+  document.querySelector(".cover").append(petals.content.cloneNode(true));
   document.body.append(petals.content.cloneNode(true));
   const book = document.querySelector("#book");
   const venue = document.querySelector("#venue-page");
@@ -283,6 +306,7 @@ function setupBook() {
   };
   const enabled = !document.querySelector("#program").hidden;
   let compact, pages, current, turning = false;
+  let returnToDate = false;
 
   function navigate() {
     document.body.dataset.page = current;
@@ -308,11 +332,19 @@ function setupBook() {
       if (!calendarPage.isConnected) {
         venue.before(calendarPage);
         calendarPage.append(date);
+        if (returnToDate && current === "venue-page") current = "date";
+        returnToDate = false;
       }
     } else {
       if (calendarPage.isConnected) venue.append(date);
       calendarPage.remove();
-      if (current === "date") current = "venue-page";
+      // Запомним, какая половина разворота была открыта до поворота экрана.
+      if (current === "date") {
+        returnToDate = true;
+        current = "venue-page";
+      } else if (current !== "venue-page") {
+        returnToDate = false;
+      }
     }
     pages = ["cover", "invitation"];
     if (calendarPage.isConnected) pages.push("date");
@@ -338,28 +370,33 @@ function setupBook() {
     document.body.classList.add("opened");
     if (!names[current] || !names[next]) nav.hidden = true;
     const forward = pages.indexOf(next) > pages.indexOf(current);
-    const fold = motionEnabled() ? makeFold(from, to, forward, compact) : null;
+    const twilight = current === "final" || next === "final";
+    let transition;
+    if (motionEnabled()) {
+      transition = twilight ? makeTwilight(next === "final") : makeFold(from, to, forward, compact);
+    }
 
     let progress = 0;
     function move(fraction) {
       progress = clamp(fraction);
-      fold?.draw(progress);
+      transition?.draw(progress);
     }
     function finish(commit = true) {
+      if (commit && next !== "cover") openBook();
       const first = progress;
       const last = commit ? 1 : 0;
-      const turnTime = next === "final" ? 1280 : 980;
-      const duration = Math.abs(last - first) * (first ? 670 : turnTime);
+      const turnTime = twilight ? (next === "final" ? 2100 : 1400) : 980;
+      const duration = Math.abs(last - first) * (first && !twilight ? 670 : turnTime);
       const start = performance.now();
       function tick(now) {
         const t = duration && motionEnabled() ? clamp((now - start) / duration) : 1;
-        if (t < 1 && fold) {
-          const eased = first ? 1 - (1 - t) ** 3 : t * t * (3 - 2 * t);
+        if (t < 1 && transition) {
+          const eased = twilight ? t : first ? 1 - (1 - t) ** 3 : t * t * (3 - 2 * t);
           move(first + (last - first) * eased);
           requestAnimationFrame(tick);
           return;
         }
-        fold?.remove();
+        transition?.remove();
         to.inert = from.inert = false;
         if (commit) current = next;
         arrange();
@@ -428,5 +465,5 @@ function setupBook() {
 showProgram();
 showCalendar();
 setupMotion();
-setupMusic();
-setupBook();
+const startMusicOnOpen = setupMusic();
+setupBook(startMusicOnOpen);
