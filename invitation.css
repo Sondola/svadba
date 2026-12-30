@@ -647,7 +647,7 @@ body[data-page] #music-status { z-index: 8; }
 }
 [data-page] .leaf:last-child::after { transform: scaleX(-1); }
 /* Листья и белые гортензии по внешнему краю книжных страниц. */
-[data-page] .message::before, [data-page] .location::before {
+[data-page] .message::before {
   content: "";
   position: absolute;
   pointer-events: none;
@@ -659,12 +659,11 @@ body[data-page] #music-status { z-index: 8; }
   mix-blend-mode: multiply;
   transform: scaleY(-1);
 }
-[data-page] .message::before, [data-page] .location::before,
+[data-page] .message::before,
 [data-page] .calendar::before, [data-page] .calendar::after {
   filter: hue-rotate(22deg) saturate(.86) brightness(.77) contrast(1.9);
 }
 [data-page] .leaf.location { padding-inline: 1.8%; }
-[data-page] .location::before { width: min(33%, 24svh); }
 [data-page] .illustration { padding: 0; overflow: hidden; }
 [data-page] .leaf h2 { font-size: 1.76em; }
 [data-page] .day { padding-inline: 5%; }
@@ -749,9 +748,9 @@ body.compact {
 .compact .directions { padding: max(47px, 7svh) 7% 4%; }
 .compact .map-link { margin-top: 1.6em; }
 .compact .message, .compact .location { position: static; }
-.compact .message::before, .compact .location::before { width: min(34%, 18svh); }
+.compact .message::before { width: min(34%, 18svh); }
 @media (max-height: 700px) {
-  .compact .message::before, .compact .location::before { width: 23%; }
+  .compact .message::before { width: 23%; }
 }
 .compact .message { padding-top: max(45px, 6svh); padding-bottom: 0; }
 .compact .sprig { width: 62px; }
@@ -811,7 +810,7 @@ body.compact {
 }
 @media (max-height: 550px) and (orientation: landscape) {
   #wedding-date { margin-top: .48em; }
-  .compact .message::before, .compact .location::before { display: none; }
+  .compact .message::before { display: none; }
   .compact .program { display: grid; align-content: center; grid-template-columns: 1fr 1fr; padding: 35px 0 8px; }
   .compact .program .leaf { padding-inline: 8%; }
   .compact .program .more { padding-top: 30px; }
@@ -935,6 +934,81 @@ body > .petals i:nth-child(even) { left: auto; right: .7%; --sway: max(-1.1vw, -
   72% { transform: translate(calc(.78 * var(--sway)), calc(var(--drop) * .71)) rotate(310deg) rotateX(230deg); }
   100% { opacity: 0; transform: translate(0, var(--drop)) rotate(420deg) rotateX(360deg); }
 }
+/* Ботаническая рамка на страницах места, проезда и программы. */
+.edging { display: none; }
+[data-page] .edging {
+  display: block;
+  position: absolute;
+  pointer-events: none;
+  inset: clamp(14px, 2.8svh, 29px);
+  border: 1px solid #b68b4f61;
+  border-radius: 2px;
+  --bouquet: min(41%, 26svh);
+}
+.edging::before, .edging::after {
+  content: "";
+  position: absolute;
+  width: var(--bouquet);
+  aspect-ratio: 1;
+  background: url("assets/hydrangea.webp") center / contain no-repeat;
+  mix-blend-mode: multiply;
+  filter: hue-rotate(19deg) saturate(.94) brightness(.8) contrast(1.75);
+  animation: breeze 7s ease-in-out infinite alternate;
+}
+.edging::before { top: -1.6%; left: -2%; transform: scaleY(-1); transform-origin: center; }
+.edging::after { bottom: -1.6%; right: -2%; transform: scaleX(-1); transform-origin: center; animation-delay: -3s; }
+@keyframes breeze {
+  from { rotate: -1deg; }
+  to { rotate: 1.8deg; }
+}
+.directions .edging::before { left: auto; right: -2%; transform: scale(-1); }
+.directions .edging::after { right: auto; left: -2%; transform: none; }
+.directions > svg path[stroke-dasharray] { animation: trace-road 5s linear infinite; }
+@keyframes trace-road { to { stroke-dashoffset: -24; } }
+body:not(.compact) .location .edging { --bouquet: min(33%, 17.5svh); }
+body:not(.compact) .program .edging { --bouquet: min(36%, 21svh); }
+body:not(.compact) .program .leaf:first-child .edging { border-right: 0; right: 0; }
+body:not(.compact) .program .more .edging { border-left: 0; left: 0; }
+.program .more .edging::before, .program .leaf:first-child .edging::after { display: none; }
+.compact .edging { inset: clamp(12px, 1.95svh, 19px); --bouquet: min(44%, 17svh); }
+.compact .location .edging { --bouquet: min(49%, 19svh); }
+.compact .directions .edging {
+  --bouquet: min(28%, 14svh);
+  bottom: 0;
+  border-bottom: 0;
+  border-image: linear-gradient(#b68b4f61 55%, transparent) 1;
+}
+.compact .directions .edging::before { right: auto; left: -2%; transform: scaleY(-1); }
+.compact .directions .edging::after, .compact .program .more .edging { display: none; }
+.compact .program .edging { --bouquet: min(29%, 13svh); }
+@media (min-width: 580px) and (min-height: 700px) {
+  .compact .program ol { margin-inline: 16%; }
+}
+.compact .program .leaf:first-child .edging::after { display: block; }
+@media (max-height: 700px) {
+  .compact .location .edging { --bouquet: min(35%, 14svh); }
+  .compact .program .edging, .compact .directions .edging { --bouquet: min(25%, 11svh); }
+}
+@media (max-height: 550px) and (orientation: landscape) {
+  .compact .edging { display: none; }
+}
+/* Виньетка на широком развороте и высоких экранах телефонов. */
+.flourish { display: none; }
+body:not(.compact) .directions > .flourish {
+  display: block;
+  width: min(46%, 10em);
+  margin: clamp(24px, 5svh, 70px) auto 0;
+  color: #b48b50;
+}
+@media (min-height: 730px) and (max-aspect-ratio: 3/4) {
+  .compact .location .flourish {
+    display: block;
+    width: 35%;
+    margin: 0 auto 1em;
+    color: #b48b50;
+  }
+}
+
 /* Обе стороны листа и движущаяся тень на бумаге. */
 body[data-page] { -webkit-user-select: none; user-select: none; }
 body.turning { overflow: clip; }

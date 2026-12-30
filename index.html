@@ -56,6 +56,22 @@
     </div>
   </header>
 
+  <svg width="0" height="0" aria-hidden="true" style="position:absolute">
+    <defs>
+      <g id="vine" stroke-width="1">
+        <path d="M7 20C28 19 41 22 58 16Q74 11 80 20M29 20Q49 22 60 26T78 24"/>
+        <path d="M47 19Q37 17 33 11Q43 10 47 19ZM56 16Q48 12 47 6Q55 7 56 16ZM54 24Q44 31 39 29Q44 24 54 24ZM68 27Q61 34 55 32Q59 27 68 27Z"/>
+        <g fill="currentColor" stroke="none">
+          <circle cx="4" cy="20" r="1.7"/><circle cx="63" cy="10" r="1.6"/><circle cx="73" cy="9" r="1.2"/>
+        </g>
+      </g>
+      <g id="filigree">
+        <use href="#vine"/><use href="#vine" transform="translate(180 0) scale(-1 1)"/>
+        <path fill="currentColor" stroke="none" d="M90 5Q91 18 98 20Q91 22 90 35Q89 22 82 20Q89 18 90 5Z"/>
+      </g>
+    </defs>
+  </svg>
+
   <main id="book" aria-label="Свадебное приглашение">
     <section class="spread letter" id="invitation" aria-labelledby="invitation-title" tabindex="-1">
       <div class="leaf message">
@@ -77,6 +93,8 @@
 
     <section class="spread details" id="venue-page" aria-label="Место и дата" tabindex="-1">
       <div class="leaf location">
+        <div class="edging" aria-hidden="true"></div>
+        <svg class="flourish" viewBox="0 0 180 38" aria-hidden="true"><use href="#filigree"/></svg>
         <h2>Место встречи</h2>
         <img class="forest" src="assets/forest.webp" width="920" height="460" alt="Акварель с праздничным павильоном среди сосен">
         <div class="place">
@@ -114,6 +132,7 @@
         <img src="assets/road.webp" width="1122" height="1402" alt="Акварель с украшенным цветами автомобилем на лесной дороге у воды">
       </div>
       <div class="leaf directions">
+        <div class="edging" aria-hidden="true"></div>
         <svg viewBox="0 0 58 24" aria-hidden="true">
           <path d="M7 18C7 17 2 12 2 8a5 5 0 1 1 10 0c0 4-5 9-5 10Z"/>
           <circle cx="7" cy="8" r="1.5"/>
@@ -130,15 +149,18 @@
           </svg>
           Открыть Яндекс Карты
         </a>
+        <svg class="flourish" viewBox="0 0 180 38" aria-hidden="true"><use href="#filigree"/></svg>
       </div>
     </section>
 
     <section class="spread program" id="program" aria-label="Программа дня" tabindex="-1" hidden>
       <div class="leaf">
+        <div class="edging" aria-hidden="true"></div>
         <h2>Программа дня</h2>
         <ol></ol>
       </div>
       <div class="leaf more">
+        <div class="edging" aria-hidden="true"></div>
         <svg class="ornament" viewBox="0 0 110 44" aria-hidden="true"><use href="#sprig"/></svg>
         <ol></ol>
       </div>
