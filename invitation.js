@@ -1,12 +1,12 @@
-// Программа скрыта, пока список пуст. Уберите // у нужных строк,
-// укажите своё время и подписи. Третье поле выбирает рисунок.
+// Для каждого события впишите время в первые кавычки, например "15:30".
+// Пустое время не показывается. Чтобы убрать весь разворот, оставьте список пустым.
 const schedule = [
-  // ["15:00", "Сбор гостей", "glasses"],
-  // ["15:30", "Церемония", "arch"],
-  // ["16:00", "Фотосессия и фуршет", "camera"],
-  // ["17:00", "Банкет", "dinner"],
-  // ["18:00", "Первый танец", "dance"],
-  // ["22:00", "Финал вечера", "lantern"],
+  ["", "Сбор гостей", "glasses"],
+  ["", "Церемония", "arch"],
+  ["", "Фотосессия и фуршет", "camera"],
+  ["", "Банкет", "dinner"],
+  ["", "Первый танец", "dance"],
+  ["", "Финал вечера", "lantern"],
 ];
 
 function showProgram() {
@@ -24,14 +24,19 @@ function showProgram() {
     const item = document.createElement("li");
     const picture = document.createElement("i");
     picture.style.setProperty("--moment", illustrations[icon] || illustrations.glasses);
-    const start = document.createElement("time");
-    start.textContent = time;
+    item.append(picture);
+    if (time) {
+      const start = document.createElement("time");
+      start.textContent = time;
+      item.append(start);
+    }
     const label = document.createElement("span");
     label.textContent = title;
-    item.append(picture, start, label);
+    item.append(label);
     const list = first.children.length < middle ? first : second;
     list.append(item);
   }
+  document.querySelector("#program-note").hidden = schedule.every(([time]) => time);
   program.hidden = false;
   document.querySelector("#schedule-note").hidden = true;
 }
@@ -76,7 +81,7 @@ function showCalendar() {
     "DTSTART;VALUE=DATE:" + dateOnly(day),
     "DTEND;VALUE=DATE:" + dateOnly(next),
     "SUMMARY:Свадьба Виктории и Никиты",
-    "LOCATION:" + venue.firstElementChild.textContent.replaceAll(",", "\\,"),
+    "LOCATION:" + document.querySelector("#venue-name").textContent.replaceAll(",", "\\,"),
     "URL:" + venue.href,
     "END:VEVENT", "END:VCALENDAR", "",
   ].join("\r\n");
@@ -91,7 +96,7 @@ function setupMusic() {
   const audio = document.querySelector("#music");
   const status = document.querySelector("#music-status");
   audio.volume = 0.7;
-  button.hidden = false;
+  document.querySelector(".controls").hidden = false;
 
   function update() {
     button.setAttribute("aria-pressed", String(!audio.paused));
@@ -116,49 +121,106 @@ function setupMusic() {
   });
 }
 
-// У разворота две стороны. Уходящий и следующий листы вращаются
-// синхронно, а их неподвижные половины остаются на столе.
-async function flip(from, to, forward, compact) {
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches || !from.animate) return;
+function setupMotion() {
+  const button = document.querySelector("#motion-toggle");
+  const preference = matchMedia("(prefers-reduced-motion: reduce)");
+  const setMotion = enabled => {
+    document.documentElement.classList.toggle("no-motion", !enabled);
+    button.setAttribute("aria-pressed", String(enabled));
+    button.title = (enabled ? "Отключить" : "Включить") + " анимацию и лепестки";
+  };
+  setMotion(!preference.matches);
+  preference.addEventListener("change", () => setMotion(!preference.matches));
+  button.addEventListener("click", () => setMotion(button.getAttribute("aria-pressed") !== "true"));
+}
 
-  const bothInside = from.matches(".spread") && to.matches(".spread");
-  const options = {duration: 840, easing: "cubic-bezier(.54,.06,.27,1)", fill: "both"};
-  const frames = angle => ({
-    transform: "perspective(" + Math.max(2700, innerWidth * 3.2) + "px) rotateY(" + angle + "deg)",
-    filter: "brightness(" + (1 - .24 * Math.sin(Math.abs(angle) * Math.PI / 180)) + ")",
-  });
-  const animations = [];
-  if (bothInside && !compact) {
-    const [left, right] = from.children;
-    const [newLeft, newRight] = to.children;
-    const direction = forward ? 1 : -1;
-    const face = forward ? right : left;
-    const back = forward ? newLeft : newRight;
-    const still = forward ? left : right;
+const motionEnabled = () => !document.documentElement.classList.contains("no-motion");
+const clamp = x => Math.max(0, Math.min(1, x));
+
+// На развороте показываем текст следующей страницы на обороте листа.
+// На узком экране и у обложки оборот — чистая бумага с золотым кантом.
+function makeFold(from, to, forward, compact) {
+  const spread = !compact && from.matches(".spread") && to.matches(".spread");
+  const closing = from.id === "final" || to.id === "final";
+  const unwind = !spread && (closing ? to.id === "final" : !forward);
+  const right = spread ? forward : !closing;
+  const dir = right ? 1 : -1;
+  const face = spread ? from.children[forward ? 1 : 0] : (unwind ? to : from);
+  const back = spread ? to.children[forward ? 0 : 1] : document.createElement("div");
+  const still = spread && from.children[forward ? 0 : 1];
+  const box = face.getBoundingClientRect();
+  const {width: w, height: h} = box;
+  const shade = document.createElement("div");
+  const sheen = document.createElement("div");
+  shade.className = "fold-shadow";
+  sheen.className = "fold-sheen";
+  if (spread) {
     still.style.zIndex = 1;
-    face.style.zIndex = 2;
-    back.style.zIndex = 2;
-    animations.push(
-      face.animate([0, -90, -180].map(a => frames(a * direction)), options),
-      back.animate([180, 90, 0].map(a => frames(a * direction)), options)
-    );
   } else {
-    // Обложка, задник и узкий экран перелистываются целиком.
-    const closing = from.id === "final" || to.id === "final";
-    const sheet = closing ? (from.id === "final" ? from : to) : (forward ? from : to);
-    const other = sheet === from ? to : from;
-    const angles = closing ? [0, 52, 97] : [0, -52, -97];
-    if (sheet === to) angles.reverse();
-    sheet.style.zIndex = 5;
-    animations.push(sheet.animate(angles.map(frames), options));
-    const shade = [{filter: "brightness(.68)"}, {filter: "brightness(1)"}];
-    animations.push(other.animate(sheet === from ? shade : shade.reverse(), options));
+    back.className = "paper-back";
+    back.setAttribute("aria-hidden", "true");
+    document.body.append(back);
   }
-  await Promise.allSettled(animations.map(animation => animation.finished));
-  animations.forEach(animation => animation.cancel());
-  for (const element of [from, to, ...from.children, ...to.children]) {
-    element.style.removeProperty("z-index");
+  document.body.append(shade);
+  back.append(sheen);
+  document.body.classList.add("turning");
+  if (closing) document.body.classList.add("dusk");
+  face.style.zIndex = spread ? 2 : 4;
+  back.style.zIndex = spread ? 3 : 5;
+  back.classList.add("folding");
+  back.style.transformOrigin = (right ? "right" : "left") + " top";
+  for (const layer of spread ? [shade] : [shade, back]) {
+    Object.assign(layer.style, {left: box.left + "px", top: box.top + "px",
+      width: w + "px", height: h + "px"});
   }
+  // Две стороны бумажного листа встречаются на диагонали. Отражение
+  // относительно неё сохраняет ширину листа и не растягивает буквы.
+  const clip = (top, bottom) => {
+    const outer = right ? "-300%" : "400%";
+    const x = value => (right ? value : w - value) + "px";
+    return "polygon(" + outer + " 0," + x(top) + " 0," + x(bottom) + " 100%," + outer + " 100%)";
+  };
+  function draw(progress) {
+    const p = unwind ? 1 - progress : progress;
+    const lift = Math.sin(Math.PI * p);
+    if (closing) document.body.style.setProperty("--night", 1 - p);
+    const edge = w * (1 - p);
+    const slope = Math.min(.54, .38 * w / h) * lift * (1.45 - p);
+    const top = edge + slope * h;
+    const angle = Math.atan(slope);
+    const cos = Math.cos(2 * angle);
+    const sin = Math.sin(2 * angle);
+    const dx = (1 + cos) * top - (spread ? 0 : w);
+    face.style.clipPath = clip(top, edge);
+    back.style.clipPath = clip(w - top, w - edge);
+    back.style.transform = "matrix(" + [cos, dir * sin, -dir * sin, cos, dir * dx, sin * top] + ")";
+    // Мягкая тень на новом листе и блик на заворачивающейся стороне.
+    const normal = Math.cos(angle);
+    const radius = Math.min(w * .2, 145) * (.25 + .75 * lift);
+    const axis = dir * Math.PI / 2;
+    shade.style.background = "linear-gradient(" + (axis + dir * angle) + "rad, transparent " +
+      (top * normal - 1) + "px, #48281357 " + (top * normal) + "px, #5c32182b " +
+      (top * normal + .34 * radius) + "px, transparent " + (top * normal + radius) + "px)";
+    const end = (w - edge) * normal;
+    sheen.style.background = "linear-gradient(" + (axis - dir * angle) + "rad, transparent " +
+      (end - 1.65 * radius) + "px, #5334162e " + (end - radius) + "px, #fffdfa80 " +
+      (end - .37 * radius) + "px, #875f3540 " + (end - .05 * radius) + "px, #6e482b77 " + end + "px)";
+    shade.style.opacity = sheen.style.opacity = Math.min(1, 5 * lift);
+    back.style.setProperty("--lift", lift);
+  }
+  function remove() {
+    shade.remove();
+    sheen.remove();
+    back.classList.remove("folding");
+    if (!spread) back.remove();
+    else still.style.removeProperty("z-index");
+    for (const node of [face, back]) {
+      for (const key of ["z-index", "clip-path", "transform", "transform-origin", "--lift"]) node.style.removeProperty(key);
+    }
+    document.body.classList.remove("turning", "dusk");
+    if (closing) document.body.style.removeProperty("--night");
+  }
+  return {draw, remove};
 }
 
 function setupBook() {
@@ -166,6 +228,7 @@ function setupBook() {
   for (const scene of document.querySelectorAll(".cover, .illustration")) {
     scene.append(petals.content.cloneNode(true));
   }
+  document.body.append(petals.content.cloneNode(true));
   const book = document.querySelector("#book");
   const venue = document.querySelector("#venue-page");
   const date = document.querySelector("#date");
@@ -222,7 +285,7 @@ function setupBook() {
     navigate();
   }
 
-  async function turn(next) {
+  function begin(next) {
     if (turning || !next || current === next) return;
     turning = true;
     const from = sheet(current);
@@ -230,23 +293,47 @@ function setupBook() {
     if (names[next]) book.hidden = false;
     to.hidden = false;
     to.scrollTop = 0;
-    to.inert = true;
-    from.inert = true;
+    to.inert = from.inert = true;
     document.body.classList.add("opened");
-    const changingCover = !names[current] || !names[next];
-    if (changingCover) nav.hidden = true;
-    await flip(from, to, pages.indexOf(next) > pages.indexOf(current), compact);
-    from.hidden = true;
-    from.inert = false;
-    to.inert = false;
-    current = next;
-    arrange();
-    turning = false;
-    window.scrollTo({top: 0, behavior: "instant"});
-    sheet(current).focus({preventScroll: true});
+    if (!names[current] || !names[next]) nav.hidden = true;
+    const forward = pages.indexOf(next) > pages.indexOf(current);
+    const fold = motionEnabled() ? makeFold(from, to, forward, compact) : null;
+
+    let progress = 0;
+    function move(fraction) {
+      progress = clamp(fraction);
+      fold?.draw(progress);
+    }
+    function finish(commit = true) {
+      const first = progress;
+      const last = commit ? 1 : 0;
+      const turnTime = next === "final" ? 1280 : 980;
+      const duration = Math.abs(last - first) * (first ? 670 : turnTime);
+      const start = performance.now();
+      function tick(now) {
+        const t = duration && motionEnabled() ? clamp((now - start) / duration) : 1;
+        if (t < 1 && fold) {
+          const eased = first ? 1 - (1 - t) ** 3 : t * t * (3 - 2 * t);
+          move(first + (last - first) * eased);
+          requestAnimationFrame(tick);
+          return;
+        }
+        fold?.remove();
+        to.inert = from.inert = false;
+        if (commit) current = next;
+        arrange();
+        turning = false;
+        window.scrollTo({top: 0, behavior: "instant"});
+        sheet(current).focus({preventScroll: true});
+      }
+      tick(start);
+    }
+    return {move, finish};
   }
 
-  const step = delta => turn(pages[pages.indexOf(current) + delta]);
+  const turn = next => begin(next)?.finish();
+  const adjacent = delta => pages[pages.indexOf(current) + delta];
+  const step = delta => turn(adjacent(delta));
   document.querySelector("#next").addEventListener("click", () => step(1));
   document.querySelector("#prev").addEventListener("click", () => step(-1));
   for (const link of document.querySelectorAll(".open, .back")) {
@@ -262,16 +349,36 @@ function setupBook() {
     if (event.key === "Home") turn("cover");
   });
 
-  let start;
+  let drag;
   document.addEventListener("pointerdown", event => {
-    start = event.isPrimary && !event.target.closest("a, button") ? event : null;
+    if (turning || !event.isPrimary || event.button || event.target.closest("a, button")) return;
+    drag = {id: event.pointerId, x: event.clientX, y: event.clientY};
   });
-  document.addEventListener("pointerup", event => {
-    if (!start || event.pointerId !== start.pointerId) return;
-    const dx = event.clientX - start.clientX;
-    const dy = event.clientY - start.clientY;
-    if (Math.abs(dx) > Math.max(48, 1.5 * Math.abs(dy))) step(dx < 0 ? 1 : -1);
-    start = null;
+  document.addEventListener("pointermove", event => {
+    if (!drag || drag.id !== event.pointerId) return;
+    const dx = drag.x - event.clientX;
+    if (!drag.fold) {
+      if (Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(drag.y - event.clientY) * 1.5) return;
+      drag.direction = Math.sign(dx);
+      drag.width = Math.min(innerWidth, book.clientWidth || innerWidth);
+      drag.fold = begin(adjacent(drag.direction));
+      if (!drag.fold) return;
+      document.body.setPointerCapture(event.pointerId);
+    }
+    drag.fold.move(dx * drag.direction / drag.width);
+  });
+  function release(event) {
+    if (!drag || drag.id !== event.pointerId) return;
+    const dx = drag.x - event.clientX;
+    const commit = event.type === "pointerup" && Math.abs(dx) > Math.max(48, 1.3 * Math.abs(event.clientY - drag.y));
+    if (drag.fold) drag.fold.finish(commit && dx * drag.direction > 0);
+    else if (commit) step(Math.sign(dx));
+    drag = null;
+  }
+  document.addEventListener("pointerup", release);
+  document.addEventListener("pointercancel", release);
+  document.addEventListener("lostpointercapture", event => {
+    if (event.target === document.body) release(event);
   });
   layout.addEventListener("change", () => { if (!turning) arrange(); });
   arrange();
@@ -279,5 +386,6 @@ function setupBook() {
 
 showProgram();
 showCalendar();
+setupMotion();
 setupMusic();
 setupBook();
