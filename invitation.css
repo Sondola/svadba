@@ -37,7 +37,7 @@
 
 :root {
   --ink: #433529;
-  --olive: #47543d;
+  --olive: #384f3e;
   --umber: #704221;
   --gold: #a47334;
   --paper: #fffbf3;
@@ -103,7 +103,7 @@ img { display: block; max-width: 100%; height: auto; }
   font-size: min(7.7cqw, 12.35cqh);
 }
 .title-page .label {
-  color: #5a452f;
+  color: var(--olive);
   font-size: clamp(9px, .118em, 16px);
   letter-spacing: .25em;
 }
@@ -126,7 +126,7 @@ img { display: block; max-width: 100%; height: auto; }
 }
 h1 {
   font: 1em/1.02 var(--script);
-  color: #674122;
+  color: var(--olive);
   padding-right: .06em;
 }
 .amp {
@@ -154,7 +154,7 @@ h1 {
   letter-spacing: .14em;
   padding-left: .14em;
   text-transform: uppercase;
-  color: #533c25;
+  color: var(--olive);
 }
 .open, .save-date {
   display: inline-flex;
@@ -254,7 +254,7 @@ body:not([data-page]) .details { grid-template-columns: 1fr; max-width: 620px; }
   position: absolute;
   bottom: -3.2%;
   left: -5%;
-  width: 35%;
+  width: 38%;
   aspect-ratio: 1;
   background: url("assets/hydrangea.webp") center / contain no-repeat;
   mix-blend-mode: multiply;
@@ -435,8 +435,8 @@ body[data-page]::before {
   content: "";
   position: fixed;
   inset: -50px;
-  background: linear-gradient(#f9efdd8c, #e1d4b8aa), url("assets/garden.webp") 70% center / cover;
-  filter: blur(28px) saturate(.6);
+  background: linear-gradient(145deg, #f8f6e5c4, #a4baa190), url("assets/garden.webp") 70% center / cover;
+  filter: blur(35px) saturate(.48) hue-rotate(43deg);
   z-index: -1;
 }
 body[data-page] #book {
@@ -493,6 +493,24 @@ body[data-page] #music-status { z-index: 8; }
   box-shadow: inset -30px 0 30px -29px #6b481d5e, inset -5px 0 5px -5px #57391b4d;
 }
 [data-page] .leaf:last-child::after { transform: scaleX(-1); }
+/* Листья и белые гортензии по внешнему краю книжных страниц. */
+[data-page] .message::before, [data-page] .location::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  top: 1.8%;
+  left: 2.5%;
+  width: min(38%, 27svh);
+  aspect-ratio: 1;
+  background: url("assets/hydrangea.webp") center / contain no-repeat;
+  mix-blend-mode: multiply;
+  transform: scaleY(-1);
+}
+[data-page] .message::before, [data-page] .location::before,
+[data-page] .calendar::before, [data-page] .calendar::after {
+  filter: hue-rotate(22deg) saturate(.86) brightness(.77) contrast(1.9);
+}
+[data-page] .location::before { width: min(33%, 24svh); }
 [data-page] .illustration { padding: 0; overflow: hidden; }
 [data-page] .leaf h2 { font-size: 2.8em; }
 [data-page] .message .signature { font-size: 1.52em; }
@@ -574,6 +592,11 @@ body.compact {
   mask-image: linear-gradient(transparent, black 13%);
 }
 .compact .illustration img { position: absolute; inset: 0; object-position: center 54%; }
+.compact .message, .compact .location { position: static; }
+.compact .message::before, .compact .location::before { width: min(34%, 18svh); }
+@media (max-height: 700px) {
+  .compact .message::before, .compact .location::before { width: 23%; }
+}
 .compact .message { padding-top: max(45px, 6svh); padding-bottom: 0; }
 .compact .message p:not(.signature) { margin: .45em auto; }
 .compact .message .signature { margin-top: .5em; }
@@ -601,6 +624,7 @@ body.compact {
   .compact .illustration { flex-basis: 110px; }
 }
 @media (max-height: 500px) and (orientation: landscape) {
+  .compact .message::before, .compact .location::before { display: none; }
   .compact .letter { display: grid; grid-template-columns: 58% 42%; grid-template-rows: 100%; }
   .compact .message { padding: 10px 16px; }
   .compact .illustration { mask-image: none; }
