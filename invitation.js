@@ -1,12 +1,17 @@
-// Для каждого события впишите время в первые кавычки, например "15:30".
-// Пустое время не показывается. Чтобы убрать весь разворот, оставьте список пустым.
+// После согласования даты и программы замените значения на true независимо друг от друга.
+// Дата свадьбы задана в index.html в теге time с id="wedding-date".
+const dateConfirmed = false;
+const programConfirmed = false;
+
+// Первые кавычки — время. Пустое время не показывается.
+// Чтобы убрать весь разворот, оставьте список пустым.
 const schedule = [
-  ["", "Сбор гостей", "glasses"],
-  ["", "Церемония", "arch"],
-  ["", "Фотосессия и фуршет", "camera"],
-  ["", "Банкет", "dinner"],
-  ["", "Первый танец", "dance"],
-  ["", "Финал вечера", "lantern"],
+  ["15:00", "Сбор гостей", "glasses"],
+  ["15:30", "Церемония", "arch"],
+  ["16:00", "Фотосессия и фуршет", "camera"],
+  ["17:00", "Банкет", "dinner"],
+  ["18:30", "Первый танец", "dance"],
+  ["22:00", "Финал вечера", "lantern"],
 ];
 
 function showProgram() {
@@ -36,7 +41,7 @@ function showProgram() {
     const list = first.children.length < middle ? first : second;
     list.append(item);
   }
-  document.querySelector("#program-note").hidden = schedule.every(([time]) => time);
+  document.querySelector("#program-note").hidden = programConfirmed;
   program.hidden = false;
   document.querySelector("#schedule-note").hidden = true;
 }
@@ -46,10 +51,12 @@ function showCalendar() {
   const day = new Date(document.querySelector("#wedding-date").dateTime);
   if (!Number.isFinite(day.getTime())) return;
 
+  document.querySelector(".date-state").hidden = dateConfirmed;
   const month = day.toLocaleDateString("ru-RU", {month: "long", timeZone: "UTC"});
   const year = day.getUTCFullYear();
-  document.querySelector("#day-label").textContent =
-    day.toLocaleDateString("ru-RU", {weekday: "long", day: "numeric", month: "long", timeZone: "UTC"});
+  document.querySelector("#day-label").textContent = dateConfirmed
+    ? day.toLocaleDateString("ru-RU", {weekday: "long", day: "numeric", month: "long", timeZone: "UTC"})
+    : "Предварительная дата";
   document.querySelector("#month").textContent =
     month.charAt(0).toUpperCase() + month.slice(1) + " " + year;
 
@@ -73,21 +80,49 @@ function showCalendar() {
   const next = new Date(day);
   next.setUTCDate(day.getUTCDate() + 1);
   const dateOnly = value => value.toISOString().slice(0, 10).replaceAll("-", "");
-  const venue = document.querySelector("#venue");
+  const title = "Свадьба Виктории и Никиты";
+  const place = document.querySelector("#venue-name").textContent;
+  const details = dateConfirmed ? "Ждём вас на нашей свадьбе!" : "Дата предварительная";
+  const dialog = document.querySelector("#calendar-options");
+  document.querySelector("#calendar-title").textContent = document.querySelector("#wedding-date").textContent;
+  document.querySelector("#date-note").textContent = details;
+  const google = new URL("https://calendar.google.com/calendar/render");
+  google.search = new URLSearchParams({
+    action: "TEMPLATE", text: title, dates: dateOnly(day) + "/" + dateOnly(next),
+    location: place, details,
+  });
+  document.querySelector("#google-event").href = google.href;
   const calendar = [
     "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//VN//Wedding//RU", "BEGIN:VEVENT",
     "UID:viktoria-nikita-" + dateOnly(day) + "@sondola.github.io",
     "DTSTAMP:" + new Date().toISOString().replace(/[-:]|\.\d+/g, ""),
     "DTSTART;VALUE=DATE:" + dateOnly(day),
     "DTEND;VALUE=DATE:" + dateOnly(next),
-    "SUMMARY:Свадьба Виктории и Никиты",
-    "LOCATION:" + document.querySelector("#venue-name").textContent.replaceAll(",", "\\,"),
-    "URL:" + venue.href,
+    "SUMMARY:" + title,
+    "LOCATION:" + place.replaceAll(",", "\\,"),
+    "DESCRIPTION:" + details,
+    "STATUS:" + (dateConfirmed ? "CONFIRMED" : "TENTATIVE"),
     "END:VEVENT", "END:VCALENDAR", "",
   ].join("\r\n");
-  document.querySelector(".save-date").href = URL.createObjectURL(
+  const file = document.querySelector("#calendar-file");
+  file.href = URL.createObjectURL(
     new Blob([calendar], {type: "text/calendar;charset=utf-8"})
   );
+  const help = document.querySelector("#calendar-help");
+  const hint = help.textContent;
+  file.addEventListener("click", () => {
+    help.textContent = "Откройте Viktoria-Nikita.ics в загрузках и подтвердите добавление события.";
+  });
+  document.querySelector(".save-date").addEventListener("click", () => {
+    help.textContent = hint;
+    dialog.showModal();
+  });
+  dialog.addEventListener("click", event => {
+    if (event.target !== dialog) return;
+    const rect = dialog.getBoundingClientRect();
+    if (event.clientX < rect.left || event.clientX > rect.right ||
+        event.clientY < rect.top || event.clientY > rect.bottom) dialog.close();
+  });
   document.querySelector("#date").hidden = false;
 }
 
@@ -224,6 +259,7 @@ function makeFold(from, to, forward, compact) {
 }
 
 function setupBook() {
+  const options = document.querySelector("#calendar-options");
   const petals = document.querySelector("#petals");
   for (const scene of document.querySelectorAll(".cover, .illustration")) {
     scene.append(petals.content.cloneNode(true));
@@ -237,11 +273,13 @@ function setupBook() {
   calendarPage.tabIndex = -1;
   calendarPage.setAttribute("aria-label", "Дата свадьбы");
   const nav = document.querySelector(".turns");
+  const prev = document.querySelector("#prev");
+  const nextButton = document.querySelector("#next");
   const chapter = document.querySelector("#chapter");
   const layout = matchMedia("(min-width: 900px) and (min-height: 600px) and (orientation: landscape)");
   const names = {
     invitation: "Приглашение", "venue-page": "Место встречи", date: "Дата свадьбы",
-    program: "Программа",
+    route: "Как добраться", program: "Программа",
   };
   const enabled = !document.querySelector("#program").hidden;
   let compact, pages, current, turning = false;
@@ -249,7 +287,8 @@ function setupBook() {
   function navigate() {
     document.body.dataset.page = current;
     nav.hidden = current === "cover";
-    document.querySelector("#next").disabled = current === "final";
+    prev.disabled = false;
+    nextButton.disabled = current === "final";
     if (names[current]) {
       const number = document.createElement("small");
       number.textContent = pages.indexOf(current) + " / " + (pages.length - 2);
@@ -267,7 +306,7 @@ function setupBook() {
     document.body.classList.toggle("compact", compact);
     if (compact && !date.hidden) {
       if (!calendarPage.isConnected) {
-        venue.after(calendarPage);
+        venue.before(calendarPage);
         calendarPage.append(date);
       }
     } else {
@@ -275,8 +314,9 @@ function setupBook() {
       calendarPage.remove();
       if (current === "date") current = "venue-page";
     }
-    pages = ["cover", "invitation", "venue-page"];
+    pages = ["cover", "invitation"];
     if (calendarPage.isConnected) pages.push("date");
+    pages.push("venue-page", "route");
     if (enabled) pages.push("program");
     pages.push("final");
     if (!current) current = pages.includes(location.hash.slice(1)) ? location.hash.slice(1) : "cover";
@@ -288,6 +328,7 @@ function setupBook() {
   function begin(next) {
     if (turning || !next || current === next) return;
     turning = true;
+    prev.disabled = nextButton.disabled = true;
     const from = sheet(current);
     const to = sheet(next);
     if (names[next]) book.hidden = false;
@@ -334,16 +375,16 @@ function setupBook() {
   const turn = next => begin(next)?.finish();
   const adjacent = delta => pages[pages.indexOf(current) + delta];
   const step = delta => turn(adjacent(delta));
-  document.querySelector("#next").addEventListener("click", () => step(1));
-  document.querySelector("#prev").addEventListener("click", () => step(-1));
-  for (const link of document.querySelectorAll(".open, .back")) {
+  nextButton.addEventListener("click", () => step(1));
+  prev.addEventListener("click", () => step(-1));
+  for (const link of document.querySelectorAll(".open, .route-link, .back")) {
     link.addEventListener("click", event => {
       event.preventDefault();
       turn(link.hash.slice(1));
     });
   }
   document.addEventListener("keydown", event => {
-    if (event.altKey || event.ctrlKey || event.metaKey || event.repeat) return;
+    if (options.open || event.altKey || event.ctrlKey || event.metaKey || event.repeat) return;
     if (event.key === "ArrowRight") step(1);
     if (event.key === "ArrowLeft") step(-1);
     if (event.key === "Home") turn("cover");
@@ -351,14 +392,14 @@ function setupBook() {
 
   let drag;
   document.addEventListener("pointerdown", event => {
-    if (turning || !event.isPrimary || event.button || event.target.closest("a, button")) return;
+    if (options.open || turning || !event.isPrimary || event.button || event.target.closest("a, button")) return;
     drag = {id: event.pointerId, x: event.clientX, y: event.clientY};
   });
   document.addEventListener("pointermove", event => {
     if (!drag || drag.id !== event.pointerId) return;
     const dx = drag.x - event.clientX;
     if (!drag.fold) {
-      if (Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(drag.y - event.clientY) * 1.5) return;
+      if (!motionEnabled() || Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(drag.y - event.clientY) * 1.5) return;
       drag.direction = Math.sign(dx);
       drag.width = Math.min(innerWidth, book.clientWidth || innerWidth);
       drag.fold = begin(adjacent(drag.direction));
